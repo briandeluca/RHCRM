@@ -64,6 +64,9 @@ export class TrackingSessionEntity {
   @Column({ name: 'synced_to_twenty', type: 'boolean', default: false })
   syncedToTwenty!: boolean;
 
+  @Column({ name: 'synced_to_customerio', type: 'boolean', default: false })
+  syncedToCustomerio!: boolean;
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;
 }

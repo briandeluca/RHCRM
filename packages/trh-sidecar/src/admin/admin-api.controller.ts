@@ -3,6 +3,9 @@ import {
   Param, Query, Body, Req, UseGuards,
   HttpCode, HttpStatus, Logger,
 } from '@nestjs/common';
+import { InjectQueue } from '@nestjs/bullmq';
+import { Queue } from 'bullmq';
+import { DataSource } from 'typeorm';
 import { Request } from 'express';
 
 import { AdminAuthGuard } from './admin-auth.guard';
@@ -24,6 +27,7 @@ export class AdminApiController {
   private readonly logger = new Logger(AdminApiController.name);
 
   constructor(
+    private readonly dataSource: DataSource,
     private readonly jobQueueService: JobQueueService,
     private readonly formConfigService: FormConfigService,
     private readonly integrationConfigService: IntegrationConfigService,
@@ -31,6 +35,8 @@ export class AdminApiController {
     private readonly syncStatusService: SyncStatusService,
     private readonly trackingStats: TrackingStatsService,
     private readonly webSessionSync: WebSessionSyncService,
+    @InjectQueue('trh-customerio-sync') private readonly cioSyncQueue: Queue,
+    @InjectQueue('trh-customerio-tracking-sync') private readonly cioTrackingSyncQueue: Queue,
   ) {}
 
   // --- Dashboard ---
@@ -488,6 +494,71 @@ export class AdminApiController {
       case '30d':
       default: return new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
     }
+  }
+
+  // --- Customer.io ---
+
+  @Get('customerio/stats')
+  async getCustomerioStats() {
+    const [syncStatus, trackingSyncStatus, auditCounts, sessionsSynced] = await Promise.all([
+      this.syncStatusService.getByName('customerio-daily-sync'),
+      this.syncStatusService.getByName('customerio-tracking-sync'),
+      this.auditLogService.findFiltered({ source: 'customerio', page: 0, limit: 1000 }),
+      this.dataSource.query(
+        `SELECT COUNT(*)::int as count FROM "trh_tracking_sessions" WHERE synced_to_customerio = true`,
+      ),
+    ]);
+
+    const events = auditCounts?.rows || auditCounts?.data || [];
+    const personsSynced = events.filter((e: any) =>
+      e.action === 'daily-sync' || e.action === 'full-sync',
+    ).reduce((sum: number, e: any) => sum + ((e.changes as any)?.synced || 0), 0);
+    const lifecycleChanges = events.filter((e: any) =>
+      e.action === 'customerio-lifecycle-change',
+    ).length;
+    const webhooksReceived = events.filter((e: any) =>
+      e.action === 'customerio-email-activity',
+    ).length;
+
+    return {
+      personsSynced,
+      eventsTracked: lifecycleChanges,
+      webhooksReceived,
+      trackingSessionsSynced: sessionsSynced?.[0]?.count || 0,
+      lastSyncTime: syncStatus?.lastSyncAt || null,
+      lastSyncStatus: syncStatus?.isHealthy ? 'healthy' : (syncStatus?.lastError ? 'error' : 'never'),
+      lastTrackingSyncTime: trackingSyncStatus?.lastSyncAt || null,
+    };
+  }
+
+  @Get('customerio/activity')
+  async getCustomerioActivity(
+    @Query('page') page = '0',
+    @Query('limit') limit = '20',
+  ) {
+    return this.auditLogService.findFiltered({
+      source: 'customerio',
+      page: parseInt(page, 10),
+      limit: parseInt(limit, 10),
+    });
+  }
+
+  @Post('customerio/sync')
+  async triggerCustomerioSync() {
+    await this.cioSyncQueue.add('manual-sync', {});
+    return { message: 'Customer.io daily sync triggered' };
+  }
+
+  @Post('customerio/sync-tracking')
+  async triggerCustomerioTrackingSync() {
+    await this.cioTrackingSyncQueue.add('sync-pending', {});
+    return { message: 'Customer.io tracking session sync triggered' };
+  }
+
+  @Post('customerio/full-sync')
+  async triggerCustomerioFullSync() {
+    await this.cioSyncQueue.add('full-sync', { fullSync: true });
+    return { message: 'Customer.io full sync triggered — syncing all persons' };
   }
 
   // --- Auth info ---

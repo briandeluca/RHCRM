@@ -21,6 +21,7 @@ import { TrackingVisitorEntity } from './tracking/entities/tracking-visitor.enti
 import { TrackingSessionEntity } from './tracking/entities/tracking-session.entity';
 import { TrackingPageviewEntity } from './tracking/entities/tracking-pageview.entity';
 import { TrackingEventEntity } from './tracking/entities/tracking-event.entity';
+import { CustomerioPersonStateEntity } from './integrations/customerio/entities/customerio-person-state.entity';
 
 @Module({
   imports: [
@@ -43,6 +44,7 @@ import { TrackingEventEntity } from './tracking/entities/tracking-event.entity';
             AiSkillEntity, AiWorkflowEntity, AiWorkflowRunEntity, AiUsageLogEntity,
             FormConfigEntity, IntegrationConfigEntity,
             TrackingVisitorEntity, TrackingSessionEntity, TrackingPageviewEntity, TrackingEventEntity,
+            CustomerioPersonStateEntity,
           ],
           synchronize: false,
           migrationsRun: true,

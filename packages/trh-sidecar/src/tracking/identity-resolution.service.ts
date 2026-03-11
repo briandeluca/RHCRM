@@ -1,4 +1,6 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
+import { InjectQueue } from '@nestjs/bullmq';
+import { Queue } from 'bullmq';
 import { DataSource } from 'typeorm';
 import { TwentyApiService } from '../twenty-api/twenty-api.service';
 import { WebSessionSyncService } from './web-session-sync.service';
@@ -11,6 +13,8 @@ export class IdentityResolutionService {
     private readonly dataSource: DataSource,
     private readonly twentyApi: TwentyApiService,
     private readonly webSessionSync: WebSessionSyncService,
+    @InjectQueue('trh-customerio-tracking-sync') @Optional()
+    private readonly cioTrackingQueue?: Queue,
   ) {}
 
   /**
@@ -40,6 +44,11 @@ export class IdentityResolutionService {
       // Sync newly-identified sessions to Twenty CRM
       this.webSessionSync.syncSessionsForVisitor(visitorId).catch((err) => {
         this.logger.warn(`Post-identity webSession sync failed for ${visitorId}: ${err}`);
+      });
+
+      // Sync tracking sessions to Customer.io as events
+      this.cioTrackingQueue?.add('sync-visitor', { visitorId }).catch((err) => {
+        this.logger.warn(`Post-identity Customer.io tracking sync failed for ${visitorId}: ${err}`);
       });
 
       return { personId: person.id, isNew: false };

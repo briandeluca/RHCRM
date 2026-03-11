@@ -119,5 +119,17 @@ export const fetchVisitorDetail = (visitorId: string) =>
 export const fetchSessionDetail = (sessionId: string) =>
   api.get(`/tracking/sessions/${sessionId}`).then((r) => r.data);
 
+// --- Customer.io ---
+export const fetchCustomerioStats = () =>
+  api.get('/customerio/stats').then((r) => r.data);
+export const fetchCustomerioActivity = (page = 0, limit = 50) =>
+  api.get(`/customerio/activity?page=${page}&limit=${limit}`).then((r) => r.data);
+export const triggerCustomerioSync = () =>
+  api.post('/customerio/sync').then((r) => r.data);
+export const triggerCustomerioTrackingSync = () =>
+  api.post('/customerio/sync-tracking').then((r) => r.data);
+export const triggerCustomerioFullSync = () =>
+  api.post('/customerio/full-sync').then((r) => r.data);
+
 // --- Auth ---
 export const fetchMe = () => api.get('/me').then((r) => r.data);

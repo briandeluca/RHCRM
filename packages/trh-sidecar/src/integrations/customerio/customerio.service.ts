@@ -13,7 +13,15 @@ export interface CustomerioPersonData {
   companyName?: string;
   rhSubscription?: string;
   icpFit?: number;
+  icpConfidence?: number;
   leadSource?: string;
+  // Segment/audience sync fields
+  companyIndustry?: string;
+  companySize?: number;
+  hasActiveSubscription?: boolean;
+  lastWebsiteVisit?: string;
+  totalSessions?: number;
+  totalPageviews?: number;
 }
 
 @Injectable()
@@ -60,7 +68,14 @@ export class CustomerioService implements OnModuleInit {
       company_name: person.companyName,
       rh_subscription: person.rhSubscription,
       icp_fit: person.icpFit,
+      icp_confidence: person.icpConfidence,
       lead_source: person.leadSource,
+      company_industry: person.companyIndustry,
+      company_size: person.companySize,
+      has_active_subscription: person.hasActiveSubscription,
+      last_website_visit: person.lastWebsiteVisit,
+      total_sessions: person.totalSessions,
+      total_pageviews: person.totalPageviews,
     });
 
     this.logger.debug(`Identified person ${person.id} (${person.email}) in Customer.io`);

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { BullModule } from '@nestjs/bullmq';
 import { TrackingController } from './tracking.controller';
 import { TrackingService } from './tracking.service';
 import { TrackingStatsService } from './tracking-stats.service';
@@ -19,6 +20,7 @@ import { TrackingEventEntity } from './entities/tracking-event.entity';
       TrackingPageviewEntity,
       TrackingEventEntity,
     ]),
+    BullModule.registerQueue({ name: 'trh-customerio-tracking-sync' }),
     TwentyApiModule,
   ],
   controllers: [TrackingController],

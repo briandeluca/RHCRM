@@ -17,6 +17,7 @@ import { JobsPage } from './pages/jobs/JobsPage';
 import { AuditLogPage } from './pages/audit/AuditLogPage';
 import { TrackingDashboardPage } from './pages/tracking/TrackingDashboardPage';
 import { VisitorDetailPage } from './pages/tracking/VisitorDetailPage';
+import { CustomerioDashboardPage } from './pages/customerio/CustomerioDashboardPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -48,6 +49,7 @@ export function App() {
               <Route path="ai/usage" element={<AiUsagePage />} />
               <Route path="tracking" element={<TrackingDashboardPage />} />
               <Route path="tracking/visitors/:visitorId" element={<VisitorDetailPage />} />
+              <Route path="customerio" element={<CustomerioDashboardPage />} />
               <Route path="forms" element={<FormsPage />} />
               <Route path="jobs" element={<JobsPage />} />
               <Route path="audit" element={<AuditLogPage />} />

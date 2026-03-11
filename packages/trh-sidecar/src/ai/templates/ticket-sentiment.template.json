@@ -1,0 +1,37 @@
+{
+  "name": "Ticket Sentiment",
+  "description": "Analyzes ticket sentiment from the description and reply notes.",
+  "entityType": "ticket",
+  "skillCategories": ["support_kb"],
+  "triggers": [
+    { "type": "on_create" },
+    { "type": "on_update", "watch_fields": ["description"] },
+    { "type": "manual" }
+  ],
+  "contextConfig": {
+    "include_record": true,
+    "related_data": [
+      {
+        "name": "replies",
+        "source": "notes",
+        "limit": 10,
+        "sort": "createdAt_desc"
+      },
+      {
+        "name": "company",
+        "source": "relation",
+        "relation": "companyId",
+        "fields": ["name", "rhSubscription"]
+      }
+    ]
+  },
+  "systemPrompt": "You are a support sentiment analyst. Analyze the customer's emotional state from their ticket and replies. Return JSON.",
+  "userPromptTemplate": "Analyze sentiment for this support ticket:\n\nSubject: {{record.subject}}\nPriority: {{record.priority}}\nDescription: {{record.description}}\n\nCompany: {{company.name}} ({{company.rhSubscription}})\n\nReplies:\n{{#each replies}}- [{{formatDate this.createdAt}}] {{truncate this.body 300}}\n{{/each}}\n\nReturn JSON: { \"sentiment\": \"positive|neutral|negative\", \"confidence\": 0.0-1.0, \"escalation_recommended\": true/false, \"reason\": \"brief explanation\" }",
+  "outputConfig": {
+    "type": "field_mapping",
+    "mappings": [
+      { "llm_output_key": "sentiment", "target_field": "sentiment", "target_entity": "self" }
+    ],
+    "create_note": { "enabled": false }
+  }
+}

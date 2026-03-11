@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(find /c/Users/Brian/.claude/projects/C--Users-Brian-RHCRM -type f -name *.md)",
+      "Bash(grep -r \"CUSTOMERIO\\\\|customerio\" /c/Users/Brian/RHCRM --include=*.env*)",
+      "Bash(xargs grep:*)",
+      "Bash(grep -n \"syncPendingSessions\\\\|webSessionSync\" /c/Users/Brian/RHCRM/packages/trh-sidecar/src/admin/*.ts)",
+      "Bash(find /c/Users/Brian/RHCRM/packages/trh-sidecar/node_modules -path *customerio-node* -name *.d.ts)",
+      "Bash(git add:*)"
+    ]
+  }
+}

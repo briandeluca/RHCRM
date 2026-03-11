@@ -7,6 +7,11 @@ const isExternal = (id: string): boolean => {
     return false;
   }
 
+  // Windows absolute paths (e.g. C:/...)
+  if (/^[a-zA-Z]:[\\/]/.test(id)) {
+    return false;
+  }
+
   if (id.startsWith('src/') || id.startsWith('@/')) {
     return false;
   }

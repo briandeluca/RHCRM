@@ -1,0 +1,31 @@
+{
+  "name": "ICP Scoring",
+  "description": "Scores a person's ICP fit (1-5) based on company firmographics and job title against TRH's target market.",
+  "entityType": "person",
+  "skillCategories": ["gtm"],
+  "triggers": [
+    { "type": "on_create" },
+    { "type": "manual" }
+  ],
+  "contextConfig": {
+    "include_record": true,
+    "related_data": [
+      {
+        "name": "company",
+        "source": "relation",
+        "relation": "companyId",
+        "fields": ["name", "industry", "employeeCount", "rhSubscription", "biGeniusSubscription"]
+      }
+    ]
+  },
+  "systemPrompt": "You are a lead qualification analyst for The Reporting Hub. TRH targets: mid-market companies (50-500 employees), BI/analytics teams, financial services/healthcare/tech/manufacturing industries. Score ICP fit and return JSON.",
+  "userPromptTemplate": "Score this lead's ICP fit:\n\nPerson: {{record.firstName}} {{record.lastName}}\nTitle: {{record.jobTitle}}\nCompany: {{company.name}}\nIndustry: {{company.industry}}\nEmployees: {{company.employeeCount}}\nCurrent subscription: {{company.rhSubscription}}\n\nReturn JSON: { \"icp_score\": 1-5, \"confidence\": 0.0-1.0, \"reasoning\": \"explanation\" }",
+  "outputConfig": {
+    "type": "field_mapping",
+    "mappings": [
+      { "llm_output_key": "icp_score", "target_field": "icpFit", "target_entity": "self" },
+      { "llm_output_key": "confidence", "target_field": "icpConfidence", "target_entity": "self" },
+      { "llm_output_key": "reasoning", "target_field": "icpReasoning", "target_entity": "self" }
+    ]
+  }
+}

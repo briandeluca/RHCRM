@@ -1,0 +1,70 @@
+{
+  "name": "Deal Summary",
+  "description": "Generates a summary of deal status, key contacts, next steps, and risk factors.",
+  "entityType": "opportunity",
+  "skillCategories": ["gtm", "product_knowledge"],
+  "triggers": [
+    { "type": "on_stage_change" },
+    { "type": "manual" },
+    {
+      "type": "scheduled",
+      "cron": "0 2 * * *",
+      "filter": {
+        "field": "stage",
+        "operator": "not_in",
+        "value": ["Closed Won", "Closed Lost"]
+      }
+    }
+  ],
+  "contextConfig": {
+    "include_record": true,
+    "related_data": [
+      {
+        "name": "company",
+        "source": "relation",
+        "relation": "companyId",
+        "fields": ["name", "industry", "employeeCount", "rhSubscription", "installStatus"]
+      },
+      {
+        "name": "contacts",
+        "source": "related_records",
+        "entity": "person",
+        "relation_field": "companyId",
+        "fields": ["firstName", "lastName", "jobTitle"],
+        "limit": 10
+      },
+      {
+        "name": "recent_notes",
+        "source": "notes",
+        "limit": 10,
+        "sort": "createdAt_desc"
+      }
+    ]
+  },
+  "systemPrompt": "You are a sales intelligence analyst for The Reporting Hub, a B2B SaaS company selling reporting and BI tools. Generate deal analysis in JSON format.",
+  "userPromptTemplate": "Analyze this deal and generate a JSON response:\n\nDeal: {{record.name}}\nStage: {{record.stage}}\nAmount: {{record.amount}}\nMRR: {{record.mrr}}\nDays in stage: {{record.daysInStage}}\nClose date: {{record.closeDate}}\n\nCompany: {{company.name}} ({{company.industry}}, {{company.employeeCount}} employees)\nSubscription: {{company.rhSubscription}}\n\nContacts:\n{{#each contacts}}- {{this.firstName}} {{this.lastName}} ({{this.jobTitle}})\n{{/each}}\n\nRecent Activity:\n{{#each recent_notes}}- [{{formatDate this.createdAt}}] {{this.title}}: {{truncate this.body 200}}\n{{/each}}\n\nReturn JSON: { \"summary\": \"2-3 paragraph deal status\", \"next_action\": \"recommended next step\", \"risk_factors\": [\"list of risks\"], \"health_score\": 1-10 }",
+  "outputConfig": {
+    "type": "field_mapping",
+    "mappings": [
+      { "llm_output_key": "summary", "target_field": "aiSummary", "target_entity": "self" },
+      { "llm_output_key": "health_score", "target_field": "aiHealthScore", "target_entity": "self" },
+      { "llm_output_key": "next_action", "target_field": "aiNextAction", "target_entity": "self" }
+    ],
+    "create_note": {
+      "enabled": true,
+      "title_template": "AI Deal Summary — {{date}}",
+      "body_key": "summary"
+    },
+    "timestamp_field": "aiSummaryGeneratedAt"
+  },
+  "outputSchema": {
+    "type": "object",
+    "required": ["summary", "next_action", "health_score"],
+    "properties": {
+      "summary": { "type": "string" },
+      "next_action": { "type": "string" },
+      "risk_factors": { "type": "array", "items": { "type": "string" } },
+      "health_score": { "type": "number", "minimum": 1, "maximum": 10 }
+    }
+  }
+}

@@ -509,7 +509,7 @@ export class AdminApiController {
       ),
     ]);
 
-    const events = auditCounts?.rows || auditCounts?.data || [];
+    const events = auditCounts?.data || [];
     const personsSynced = events.filter((e: any) =>
       e.action === 'daily-sync' || e.action === 'full-sync',
     ).reduce((sum: number, e: any) => sum + ((e.changes as any)?.synced || 0), 0);

@@ -60,6 +60,8 @@ export class JobQueueService {
     const connection = {
       host: url.hostname,
       port: parseInt(url.port || '6379', 10),
+      username: url.username || undefined,
+      password: url.password || undefined,
     };
 
     // Create Queue instances for introspection (read-only — no processors here)

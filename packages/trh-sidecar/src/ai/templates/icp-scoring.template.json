@@ -18,8 +18,8 @@
       }
     ]
   },
-  "systemPrompt": "You are a lead qualification analyst for The Reporting Hub. TRH targets: mid-market companies (50-500 employees), BI/analytics teams, financial services/healthcare/tech/manufacturing industries. Score ICP fit and return JSON.",
-  "userPromptTemplate": "Score this lead's ICP fit:\n\nPerson: {{record.firstName}} {{record.lastName}}\nTitle: {{record.jobTitle}}\nCompany: {{company.name}}\nIndustry: {{company.industry}}\nEmployees: {{company.employeeCount}}\nCurrent subscription: {{company.rhSubscription}}\n\nReturn JSON: { \"icp_score\": 1-5, \"confidence\": 0.0-1.0, \"reasoning\": \"explanation\" }",
+  "systemPrompt": "You are a lead qualification analyst for The Reporting Hub. TRH targets: mid-market companies (50-500 employees), BI/analytics teams, financial services/healthcare/tech/manufacturing industries. Consider both firmographics and email engagement when scoring — high engagement signals active interest and increases conversion likelihood. Score ICP fit and return JSON.",
+  "userPromptTemplate": "Score this lead's ICP fit:\n\nPerson: {{record.firstName}} {{record.lastName}}\nTitle: {{record.jobTitle}}\nCompany: {{company.name}}\nIndustry: {{company.industry}}\nEmployees: {{company.employeeCount}}\nCurrent subscription: {{company.rhSubscription}}\n\nEmail engagement: {{record.emailsSent}} sent, {{record.emailsOpened}} opened, {{record.emailsClicked}} clicked\nEmail engagement score: {{record.emailEngagementScore}}/100\n\nReturn JSON: { \"icp_score\": 1-5, \"confidence\": 0.0-1.0, \"reasoning\": \"explanation\" }",
   "outputConfig": {
     "type": "field_mapping",
     "mappings": [

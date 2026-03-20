@@ -10,6 +10,7 @@ import { CustomerioTrackingSyncService } from './customerio-tracking-sync.servic
 import { CustomerioTrackingSyncProcessor } from './customerio-tracking-sync.processor';
 import { CustomerioLifecycleService } from './customerio-lifecycle.service';
 import { CustomerioPersonStateEntity } from './entities/customerio-person-state.entity';
+import { CustomerioEmailMetricsEntity } from './entities/customerio-email-metrics.entity';
 import { AuditLogEntity } from '../audit-log/audit-log.entity';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { SyncStatusEntity } from '../sync-status/sync-status.entity';
@@ -24,6 +25,7 @@ import { TrackingPageviewEntity } from '../../tracking/entities/tracking-pagevie
       AuditLogEntity,
       SyncStatusEntity,
       CustomerioPersonStateEntity,
+      CustomerioEmailMetricsEntity,
       TrackingSessionEntity,
       TrackingPageviewEntity,
     ]),

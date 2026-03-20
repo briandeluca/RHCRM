@@ -1,6 +1,7 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
+import { DataSource } from 'typeorm';
 import { TwentyApiService } from '../../twenty-api/twenty-api.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 
@@ -14,6 +15,16 @@ const EVENT_LABELS: Record<string, string> = {
   email_bounced: 'Email bounced',
   email_unsubscribed: 'Unsubscribed from email',
   email_complained: 'Email marked as spam',
+};
+
+// Maps Customer.io event types to metrics table columns
+const EVENT_METRICS_MAP: Record<string, { countCol: string; tsCol?: string }> = {
+  email_sent: { countCol: 'emails_sent', tsCol: 'last_email_sent_at' },
+  email_opened: { countCol: 'emails_opened', tsCol: 'last_email_opened_at' },
+  email_clicked: { countCol: 'emails_clicked', tsCol: 'last_email_clicked_at' },
+  email_bounced: { countCol: 'emails_bounced' },
+  email_unsubscribed: { countCol: 'emails_unsubscribed' },
+  email_complained: { countCol: 'emails_complained' },
 };
 
 interface CustomerioActivityJob {
@@ -33,6 +44,7 @@ export class CustomerioActivityProcessor extends WorkerHost {
   private readonly logger = new Logger(CustomerioActivityProcessor.name);
 
   constructor(
+    private readonly dataSource: DataSource,
     private readonly twentyApi: TwentyApiService,
     private readonly auditLog: AuditLogService,
   ) {
@@ -90,6 +102,9 @@ export class CustomerioActivityProcessor extends WorkerHost {
         personId,
       });
 
+      // Increment email engagement metrics
+      await this.upsertEmailMetrics(personId, data.eventType, data.timestamp);
+
       await this.auditLog.log('note', note.id, 'customerio-email-activity', SOURCE, {
         eventType: data.eventType,
         personId,
@@ -101,6 +116,46 @@ export class CustomerioActivityProcessor extends WorkerHost {
     } catch (err) {
       this.logger.error(`Failed to process Customer.io activity: ${err}`);
       throw err; // BullMQ will retry
+    }
+  }
+
+  // Upsert email engagement metrics for a person
+  private async upsertEmailMetrics(
+    personId: string,
+    eventType: string,
+    eventTimestamp?: number,
+  ): Promise<void> {
+    const mapping = EVENT_METRICS_MAP[eventType];
+    if (!mapping) return;
+
+    const ts = eventTimestamp ? new Date(eventTimestamp * 1000) : new Date();
+
+    try {
+      if (mapping.tsCol) {
+        // Event type has both a counter and a timestamp column
+        await this.dataSource.query(
+          `INSERT INTO "trh_customerio_email_metrics" ("person_id", "${mapping.countCol}", "${mapping.tsCol}", "updated_at")
+           VALUES ($1, 1, $2, now())
+           ON CONFLICT ("person_id") DO UPDATE SET
+             "${mapping.countCol}" = "trh_customerio_email_metrics"."${mapping.countCol}" + 1,
+             "${mapping.tsCol}" = GREATEST("trh_customerio_email_metrics"."${mapping.tsCol}", $2),
+             "updated_at" = now()`,
+          [personId, ts],
+        );
+      } else {
+        // Event type only has a counter column
+        await this.dataSource.query(
+          `INSERT INTO "trh_customerio_email_metrics" ("person_id", "${mapping.countCol}", "updated_at")
+           VALUES ($1, 1, now())
+           ON CONFLICT ("person_id") DO UPDATE SET
+             "${mapping.countCol}" = "trh_customerio_email_metrics"."${mapping.countCol}" + 1,
+             "updated_at" = now()`,
+          [personId],
+        );
+      }
+    } catch (err) {
+      // Non-fatal: log and continue — the Note was already created
+      this.logger.warn(`Failed to upsert email metrics for person ${personId}: ${err}`);
     }
   }
 }

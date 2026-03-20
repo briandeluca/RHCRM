@@ -22,6 +22,17 @@ export interface CustomerioPersonData {
   lastWebsiteVisit?: string;
   totalSessions?: number;
   totalPageviews?: number;
+  // Email engagement metrics
+  emailsSent?: number;
+  emailsOpened?: number;
+  emailsClicked?: number;
+  emailsBounced?: number;
+  emailsUnsubscribed?: number;
+  emailOpenRate?: number;
+  emailClickRate?: number;
+  lastEmailOpenedAt?: string;
+  lastEmailClickedAt?: string;
+  emailEngagementScore?: number;
 }
 
 @Injectable()
@@ -76,6 +87,17 @@ export class CustomerioService implements OnModuleInit {
       last_website_visit: person.lastWebsiteVisit,
       total_sessions: person.totalSessions,
       total_pageviews: person.totalPageviews,
+      // Email engagement
+      emails_sent: person.emailsSent,
+      emails_opened: person.emailsOpened,
+      emails_clicked: person.emailsClicked,
+      emails_bounced: person.emailsBounced,
+      emails_unsubscribed: person.emailsUnsubscribed,
+      email_open_rate: person.emailOpenRate,
+      email_click_rate: person.emailClickRate,
+      last_email_opened_at: person.lastEmailOpenedAt,
+      last_email_clicked_at: person.lastEmailClickedAt,
+      email_engagement_score: person.emailEngagementScore,
     });
 
     this.logger.debug(`Identified person ${person.id} (${person.email}) in Customer.io`);

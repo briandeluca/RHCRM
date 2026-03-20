@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { DataSource } from 'typeorm';
 import { TwentyApiService } from '../../twenty-api/twenty-api.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { SyncStatusService } from '../sync-status/sync-status.service';
@@ -38,6 +39,7 @@ export interface AttributionData {
   source: string | null;
   medium: string | null;
   campaign: string | null;
+  emailEngaged?: boolean;
 }
 
 @Injectable()
@@ -48,6 +50,7 @@ export class StapeService implements OnModuleInit {
 
   constructor(
     private readonly config: ConfigService,
+    private readonly dataSource: DataSource,
     private readonly twentyApi: TwentyApiService,
     private readonly auditLog: AuditLogService,
     private readonly syncStatus: SyncStatusService,
@@ -184,6 +187,27 @@ export class StapeService implements OnModuleInit {
       this.logger.warn(`Failed to fetch attribution for person ${personId}: ${err}`);
     }
 
+    // 3. Check email engagement as attribution source
+    try {
+      const [metrics] = await this.dataSource.query(
+        `SELECT emails_clicked, last_email_clicked_at
+         FROM "trh_customerio_email_metrics" WHERE person_id = $1`,
+        [personId],
+      );
+      if (metrics?.emails_clicked > 0) {
+        return {
+          clickId: null,
+          clickIdType: null,
+          source: 'email',
+          medium: 'email',
+          campaign: null,
+          emailEngaged: true,
+        };
+      }
+    } catch (err) {
+      this.logger.debug(`Email metrics lookup failed for person ${personId}: ${err}`);
+    }
+
     return { clickId: null, clickIdType: null, source: null, medium: null, campaign: null };
   }
 
@@ -207,6 +231,7 @@ export class StapeService implements OnModuleInit {
       ...(attribution.source && { traffic_source: attribution.source }),
       ...(attribution.medium && { traffic_medium: attribution.medium }),
       ...(attribution.campaign && { traffic_campaign: attribution.campaign }),
+      ...(attribution.emailEngaged && { email_engaged: true }),
     };
 
     // Event-specific fields

@@ -66,6 +66,27 @@ export class TwentyMetadataService {
   }
 
   /**
+   * Check if a field already exists on an object by name.
+   */
+  async fieldExists(objectMetadataId: string, fieldName: string): Promise<boolean> {
+    const data = await this.metadataQuery<{
+      object: { fields: { edges: Array<{ node: { name: string } }> } };
+    }>(
+      `query GetObjectFields($id: UUID!) {
+        object(id: $id) {
+          fields(paging: { first: 500 }) {
+            edges { node { name } }
+          }
+        }
+      }`,
+      { id: objectMetadataId },
+    );
+
+    const edges = data.object?.fields?.edges || [];
+    return edges.some((e) => e.node.name === fieldName);
+  }
+
+  /**
    * Create a custom object. Returns its metadata ID.
    */
   async createObject(input: {

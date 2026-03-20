@@ -65,6 +65,9 @@ export class CustomerioSyncProcessor extends WorkerHost {
           // Enrich with tracking stats
           const trackingStats = await this.getTrackingStats(person.id as string);
 
+          // Enrich with email engagement metrics
+          const emailStats = await this.getEmailEngagementStats(person.id as string);
+
           const personData: CustomerioPersonData = {
             id: person.id as string,
             email,
@@ -83,9 +86,23 @@ export class CustomerioSyncProcessor extends WorkerHost {
             lastWebsiteVisit: trackingStats.lastVisit || undefined,
             totalSessions: trackingStats.totalSessions,
             totalPageviews: trackingStats.totalPageviews,
+            // Email engagement
+            emailsSent: emailStats.emailsSent,
+            emailsOpened: emailStats.emailsOpened,
+            emailsClicked: emailStats.emailsClicked,
+            emailsBounced: emailStats.emailsBounced,
+            emailsUnsubscribed: emailStats.emailsUnsubscribed,
+            emailOpenRate: emailStats.emailOpenRate,
+            emailClickRate: emailStats.emailClickRate,
+            lastEmailOpenedAt: emailStats.lastEmailOpenedAt || undefined,
+            lastEmailClickedAt: emailStats.lastEmailClickedAt || undefined,
+            emailEngagementScore: emailStats.engagementScore,
           };
 
           await this.customerioService.identifyPerson(personData);
+
+          // Write email metrics to Twenty CRM person record
+          await this.writeEmailMetricsToTwenty(person.id as string, emailStats);
 
           // Detect lifecycle stage changes
           const changed = await this.detectLifecycleChange(person.id as string, email, personData);
@@ -238,6 +255,110 @@ export class CustomerioSyncProcessor extends WorkerHost {
     } catch (err) {
       this.logger.debug(`Lifecycle detection failed for ${personId}: ${err}`);
       return false;
+    }
+  }
+
+  // Fetch email engagement metrics from our metrics table
+  private async getEmailEngagementStats(personId: string): Promise<{
+    emailsSent: number;
+    emailsOpened: number;
+    emailsClicked: number;
+    emailsBounced: number;
+    emailsUnsubscribed: number;
+    emailOpenRate: number;
+    emailClickRate: number;
+    lastEmailOpenedAt: string | null;
+    lastEmailClickedAt: string | null;
+    engagementScore: number;
+  }> {
+    const empty = {
+      emailsSent: 0, emailsOpened: 0, emailsClicked: 0,
+      emailsBounced: 0, emailsUnsubscribed: 0,
+      emailOpenRate: 0, emailClickRate: 0,
+      lastEmailOpenedAt: null, lastEmailClickedAt: null,
+      engagementScore: 0,
+    };
+
+    try {
+      const [row] = await this.dataSource.query(
+        `SELECT emails_sent, emails_opened, emails_clicked, emails_bounced, emails_unsubscribed,
+                last_email_opened_at, last_email_clicked_at
+         FROM "trh_customerio_email_metrics" WHERE person_id = $1`,
+        [personId],
+      );
+
+      if (!row) return empty;
+
+      const sent = row.emails_sent || 0;
+      const opened = row.emails_opened || 0;
+      const clicked = row.emails_clicked || 0;
+      const bounced = row.emails_bounced || 0;
+      const unsubscribed = row.emails_unsubscribed || 0;
+
+      const openRate = sent > 0 ? Math.round((opened / sent) * 1000) / 1000 : 0;
+      const clickRate = opened > 0 ? Math.round((clicked / opened) * 1000) / 1000 : 0;
+
+      const lastOpenedAt = row.last_email_opened_at
+        ? new Date(row.last_email_opened_at).toISOString() : null;
+      const lastClickedAt = row.last_email_clicked_at
+        ? new Date(row.last_email_clicked_at).toISOString() : null;
+
+      // Engagement score: opens (30%), clicks (50%), recency (20%)
+      const openScore = Math.min(opened / 10, 1) * 30;
+      const clickScore = Math.min(clicked / 5, 1) * 50;
+      const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
+      const lastClickedMs = row.last_email_clicked_at ? new Date(row.last_email_clicked_at).getTime() : 0;
+      const lastOpenedMs = row.last_email_opened_at ? new Date(row.last_email_opened_at).getTime() : 0;
+      const recencyScore = lastClickedMs > thirtyDaysAgo ? 20 : lastOpenedMs > thirtyDaysAgo ? 10 : 0;
+      const engagementScore = Math.round(openScore + clickScore + recencyScore);
+
+      return {
+        emailsSent: sent, emailsOpened: opened, emailsClicked: clicked,
+        emailsBounced: bounced, emailsUnsubscribed: unsubscribed,
+        emailOpenRate: openRate, emailClickRate: clickRate,
+        lastEmailOpenedAt: lastOpenedAt, lastEmailClickedAt: lastClickedAt,
+        engagementScore,
+      };
+    } catch {
+      return empty;
+    }
+  }
+
+  // Write all email engagement metrics to the person record in Twenty CRM
+  private async writeEmailMetricsToTwenty(
+    personId: string,
+    stats: {
+      emailsSent: number;
+      emailsOpened: number;
+      emailsClicked: number;
+      emailsBounced: number;
+      emailsUnsubscribed: number;
+      emailOpenRate: number;
+      emailClickRate: number;
+      lastEmailOpenedAt: string | null;
+      lastEmailClickedAt: string | null;
+      engagementScore: number;
+    },
+  ): Promise<void> {
+    // Only write if there's actual email activity
+    if (stats.emailsSent === 0) return;
+
+    try {
+      await this.twentyApi.updatePerson(personId, {
+        emailsSent: stats.emailsSent,
+        emailsOpened: stats.emailsOpened,
+        emailsClicked: stats.emailsClicked,
+        emailsBounced: stats.emailsBounced,
+        emailsUnsubscribed: stats.emailsUnsubscribed,
+        emailOpenRate: stats.emailOpenRate,
+        emailClickRate: stats.emailClickRate,
+        lastEmailOpenedAt: stats.lastEmailOpenedAt,
+        lastEmailClickedAt: stats.lastEmailClickedAt,
+        emailEngagementScore: stats.engagementScore,
+      });
+    } catch (err) {
+      // Non-fatal: CRM field write failure shouldn't break sync
+      this.logger.debug(`Failed to write email metrics to Twenty for ${personId}: ${err}`);
     }
   }
 

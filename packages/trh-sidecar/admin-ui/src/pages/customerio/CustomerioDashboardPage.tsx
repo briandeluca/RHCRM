@@ -81,9 +81,9 @@ export function CustomerioDashboardPage() {
     onSuccess: invalidateAll,
   });
 
-  const stats = statsData?.stats;
-  const syncHealth = statsData?.syncHealth;
-  const activity: ActivityRow[] = activityData?.entries || [];
+  const stats = statsData;
+  const emailMetrics = statsData?.emailMetrics;
+  const activity: ActivityRow[] = activityData?.data || activityData?.entries || [];
   const totalEntries = activityData?.total || 0;
   const totalPages = Math.ceil(totalEntries / limit);
 
@@ -107,32 +107,27 @@ export function CustomerioDashboardPage() {
       </div>
 
       {/* Sync Health */}
-      {syncHealth && (
+      {stats?.lastSyncStatus && (
         <div className="flex items-center gap-3 rounded-lg border border-gray-200 bg-white px-6 py-3">
           <span
             className={`inline-block h-2.5 w-2.5 rounded-full ${
-              syncHealth.status === 'healthy'
+              stats.lastSyncStatus === 'healthy'
                 ? 'bg-green-500'
-                : syncHealth.status === 'warning'
-                  ? 'bg-yellow-500'
+                : stats.lastSyncStatus === 'never'
+                  ? 'bg-gray-400'
                   : 'bg-red-500'
             }`}
           />
           <span className="text-sm font-medium text-gray-700">
-            {syncHealth.status === 'healthy'
+            {stats.lastSyncStatus === 'healthy'
               ? 'All syncs healthy'
-              : syncHealth.status === 'warning'
-                ? 'Sync delayed'
+              : stats.lastSyncStatus === 'never'
+                ? 'No syncs yet'
                 : 'Sync error'}
           </span>
-          {syncHealth.lastSyncAt && (
+          {stats.lastSyncTime && (
             <span className="text-sm text-gray-500">
-              Last sync: <TimeAgo date={syncHealth.lastSyncAt} />
-            </span>
-          )}
-          {syncHealth.lastError && (
-            <span className="text-sm text-red-600">
-              {syncHealth.lastError}
+              Last sync: <TimeAgo date={stats.lastSyncTime} />
             </span>
           )}
         </div>
@@ -166,6 +161,38 @@ export function CustomerioDashboardPage() {
           />
         </div>
       ) : null}
+
+      {/* Email Engagement Metrics */}
+      {emailMetrics && emailMetrics.totalSent > 0 && (
+        <div>
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-gray-500">
+            Email Engagement
+          </h2>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
+            <MetricCard
+              label="Emails Sent"
+              value={emailMetrics.totalSent.toLocaleString()}
+              color="blue"
+            />
+            <MetricCard
+              label="Emails Opened"
+              value={emailMetrics.totalOpened.toLocaleString()}
+              color="green"
+            />
+            <MetricCard
+              label="Open Rate"
+              value={`${emailMetrics.openRate}%`}
+              color="green"
+            />
+            <MetricCard
+              label="Click Rate"
+              value={`${emailMetrics.clickRate}%`}
+              subtitle={`${emailMetrics.totalClicked.toLocaleString()} clicks`}
+              color="green"
+            />
+          </div>
+        </div>
+      )}
 
       {/* Action Buttons */}
       <div className="flex flex-wrap gap-3">

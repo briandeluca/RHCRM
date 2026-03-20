@@ -500,13 +500,21 @@ export class AdminApiController {
 
   @Get('customerio/stats')
   async getCustomerioStats() {
-    const [syncStatus, trackingSyncStatus, auditCounts, sessionsSynced] = await Promise.all([
+    const [syncStatus, trackingSyncStatus, auditCounts, sessionsSynced, emailMetricsAgg] = await Promise.all([
       this.syncStatusService.getByName('customerio-daily-sync'),
       this.syncStatusService.getByName('customerio-tracking-sync'),
       this.auditLogService.findFiltered({ source: 'customerio', page: 0, limit: 1000 }),
       this.dataSource.query(
         `SELECT COUNT(*)::int as count FROM "trh_tracking_sessions" WHERE synced_to_customerio = true`,
       ),
+      this.dataSource.query(
+        `SELECT
+           COALESCE(SUM(emails_sent), 0)::int as total_sent,
+           COALESCE(SUM(emails_opened), 0)::int as total_opened,
+           COALESCE(SUM(emails_clicked), 0)::int as total_clicked,
+           COUNT(*)::int as persons_with_activity
+         FROM "trh_customerio_email_metrics"`,
+      ).catch(() => [{ total_sent: 0, total_opened: 0, total_clicked: 0, persons_with_activity: 0 }]),
     ]);
 
     const events = auditCounts?.data || [];
@@ -520,6 +528,11 @@ export class AdminApiController {
       e.action === 'customerio-email-activity',
     ).length;
 
+    const emailAgg = emailMetricsAgg?.[0] || {};
+    const totalSent = emailAgg.total_sent || 0;
+    const totalOpened = emailAgg.total_opened || 0;
+    const totalClicked = emailAgg.total_clicked || 0;
+
     return {
       personsSynced,
       eventsTracked: lifecycleChanges,
@@ -528,6 +541,14 @@ export class AdminApiController {
       lastSyncTime: syncStatus?.lastSyncAt || null,
       lastSyncStatus: syncStatus?.isHealthy ? 'healthy' : (syncStatus?.lastError ? 'error' : 'never'),
       lastTrackingSyncTime: trackingSyncStatus?.lastSyncAt || null,
+      emailMetrics: {
+        totalSent,
+        totalOpened,
+        totalClicked,
+        openRate: totalSent > 0 ? Math.round((totalOpened / totalSent) * 1000) / 10 : 0,
+        clickRate: totalOpened > 0 ? Math.round((totalClicked / totalOpened) * 1000) / 10 : 0,
+        personsWithActivity: emailAgg.persons_with_activity || 0,
+      },
     };
   }
 

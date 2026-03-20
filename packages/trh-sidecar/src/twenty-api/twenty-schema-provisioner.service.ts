@@ -15,6 +15,7 @@ export class TwentySchemaProvisionerService implements OnModuleInit {
     try {
       await this.ensureMeetingTranscriptObjects();
       await this.ensureWebSessionObject();
+      await this.ensurePersonEmailEngagementFields();
     } catch (err) {
       this.logger.error(
         `Failed to provision custom objects: ${err instanceof Error ? err.message : err}`,
@@ -224,5 +225,56 @@ export class TwentySchemaProvisionerService implements OnModuleInit {
     }
 
     this.logger.log('webSession object + fields created');
+  }
+
+  // Add email engagement metric fields to the built-in Person object
+  private async ensurePersonEmailEngagementFields(): Promise<void> {
+    const personId = await this.metadata.findObjectByName('person');
+    if (!personId) {
+      this.logger.warn('Person object not found, skipping email engagement fields');
+      return;
+    }
+
+    const fields: Array<{
+      name: string;
+      label: string;
+      type: string;
+      description: string;
+    }> = [
+      { name: 'emailsSent', label: 'Emails Sent', type: 'NUMBER', description: 'Total emails sent via Customer.io' },
+      { name: 'emailsOpened', label: 'Emails Opened', type: 'NUMBER', description: 'Total emails opened' },
+      { name: 'emailsClicked', label: 'Emails Clicked', type: 'NUMBER', description: 'Total email links clicked' },
+      { name: 'emailsBounced', label: 'Emails Bounced', type: 'NUMBER', description: 'Total emails bounced' },
+      { name: 'emailsUnsubscribed', label: 'Emails Unsubscribed', type: 'NUMBER', description: 'Total email unsubscribes' },
+      { name: 'emailOpenRate', label: 'Email Open Rate', type: 'NUMBER', description: 'Open rate (0-1 decimal)' },
+      { name: 'emailClickRate', label: 'Email Click Rate', type: 'NUMBER', description: 'Click rate (0-1 decimal)' },
+      { name: 'lastEmailOpenedAt', label: 'Last Email Opened', type: 'DATE_TIME', description: 'When the last email was opened' },
+      { name: 'lastEmailClickedAt', label: 'Last Email Clicked', type: 'DATE_TIME', description: 'When the last email link was clicked' },
+      { name: 'emailEngagementScore', label: 'Email Engagement Score', type: 'NUMBER', description: 'Computed engagement score (0-100)' },
+    ];
+
+    let created = 0;
+    let skipped = 0;
+
+    for (const field of fields) {
+      try {
+        const exists = await this.metadata.fieldExists(personId, field.name);
+        if (exists) {
+          skipped++;
+          continue;
+        }
+
+        await this.metadata.createField({
+          objectMetadataId: personId,
+          ...field,
+        });
+        created++;
+        this.logger.debug(`  Created Person field: ${field.name}`);
+      } catch (err) {
+        this.logger.warn(`  Failed to create Person field ${field.name}: ${err instanceof Error ? err.message : err}`);
+      }
+    }
+
+    this.logger.log(`Person email engagement fields: ${created} created, ${skipped} already existed`);
   }
 }

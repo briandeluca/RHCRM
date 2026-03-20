@@ -22,6 +22,7 @@ import { TrackingSessionEntity } from './tracking/entities/tracking-session.enti
 import { TrackingPageviewEntity } from './tracking/entities/tracking-pageview.entity';
 import { TrackingEventEntity } from './tracking/entities/tracking-event.entity';
 import { CustomerioPersonStateEntity } from './integrations/customerio/entities/customerio-person-state.entity';
+import { CustomerioEmailMetricsEntity } from './integrations/customerio/entities/customerio-email-metrics.entity';
 
 @Module({
   imports: [
@@ -45,6 +46,7 @@ import { CustomerioPersonStateEntity } from './integrations/customerio/entities/
             FormConfigEntity, IntegrationConfigEntity,
             TrackingVisitorEntity, TrackingSessionEntity, TrackingPageviewEntity, TrackingEventEntity,
             CustomerioPersonStateEntity,
+            CustomerioEmailMetricsEntity,
           ],
           synchronize: false,
           migrationsRun: true,
